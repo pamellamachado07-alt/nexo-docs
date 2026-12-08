@@ -300,10 +300,12 @@ function cleanExtractedDescription(text){
   if(/\b(?:SEPARADO\s+POR|CONFERIDO\s+POR)\b/i.test(s))return '';
   s=s.replace(/\s+(?:LOTE\s*:\s*[\w\-]+|QTD\.?\s*:\s*\d|VALIDADE\b(?:\s*R\$|\s*:)|VALOR\s+DESONERADO\b|PEDIDO\s*\.\.?\s*:|LOCAL\s+DE\s+ENTREGA\b|CONTRATO\s+N[º°.]?|FORMA\s+DE\s+PAGAMENTO\b|TOTAL\s+DOS?\s+P|SEPARADO\s+POR\b|CONFERIDO\s+POR\b|DATA\s*:\s*[A-ZÀ-ÿ]+,\s*\d{1,2}\s+DE\b).*$/i,'').trim();
   if(isFooterOrMetadataLine(s))return '';
+  // Strip leaked table columns/OCR noise (e.g. "21000 — 00000 52,8000 534 250000 Un ...") when preceded by product text
+  s=s.replace(/(?<=[A-Za-zÀ-ÿ]{3,}.*?)\s+(?:\d[\d.,]*\s+[—–\-]{1,2}\s+\d[\d.,]*|[—–\-]{1,2}\s+\d{3,}|\d+,\d{3,4}\b|\d[\d.,]*\s+(?:UN|UND|CX|FR|AMP|COMP|PCT)\b(?=\s|$)).*$/i,'').trim();
   let prev;
   do{
     prev=s;
-    s=s.replace(/^(?:\d[\d.,]{2,}(?:\s*[—–\-]+)?\s+|[\-–—]+\s*)/,'').replace(/\s+(?:[—–\-]+|\d[\d.,]{3,}(?:\s*[—–\-]+)*)$/,'').trim();
+    s=s.replace(/^(?:\d[\d.,]{2,}(?:\s*[—–\-]+)?\s+|[\-–—]+\s*)/,'').replace(/\s+(?:[—–\-]+|(?:\d+[.,]\d+|\d{5,})(?:\s*[—–\-]+)*)$/,'').trim();
   }while(s!==prev);
   return s;
 }
@@ -348,7 +350,7 @@ function unitToken(s){let clean=String(s||'').trim().replace(/^\d+\s+(?=[A-Za-z]
 function numericToken(s){let t=String(s).trim().replace(/^[—–|]+\s*|\s*[—–|]+$/g,'').replace(/^R(?:\$|S\$?)\s*/i,'').replace(/\s/g,'');return /^\d+(?:[.,]\d+)*$/.test(t)?number(t):null}
 function detectTableHeader(lines){let best=null;for(let i=0;i<lines.length;i++){let words=[];for(let j=i;j<Math.min(i+3,lines.length);j++){if(j>i&&(lines[j].y-lines[j-1].y>Math.max(lines[j].h,lines[j-1].h)*2||/R\$\s*\d/.test(lines[j].text)))break;words.push(...lines[j].words);let columns=headerColumns({words:[...words].sort((a,b)=>a.x-b.x)}),keys=columns.map(c=>c.key);let hasDesc=keys.includes('description'),hasQty=keys.includes('qty'),hasUnit=keys.includes('unit'),hasVal=keys.includes('price')||keys.includes('total');if(hasDesc&&((hasQty&&(hasVal||hasUnit))||(hasUnit&&hasVal))){if(!best||columns.length>best.columns.length||(columns.length===best.columns.length&&hasVal&&!best.hasVal))best={index:j,columns,hasVal}}}if(best)return {index:best.index,columns:best.columns}}return null}
 function geometryRows(pages){let result=[],reports=[],previousColumns=null,previousWidth=null;for(let [pageIndex,page] of pages.entries()){let lines=positionedLines(page.words),detectedHeader=detectTableHeader(lines),headerIndex=detectedHeader?.index??-1;if(headerIndex<0&&!previousColumns){reports.push(`Página ${pageIndex+1}: cabeçalho de itens não reconhecido.`);continue}let header=headerIndex>=0?detectedHeader.columns:previousColumns.map(c=>({...c,x:c.x*page.width/previousWidth,w:c.w*page.width/previousWidth,center:c.center*page.width/previousWidth}));if(headerIndex>=0){previousColumns=header;previousWidth=page.width}let cols=makeRanges(header,page.width),cell=(line,key)=>{let c=cols.find(c=>c.key===key);return c?line.words.filter(w=>{let x=w.x+w.w/2;return x>=c.left&&x<c.right}).map(w=>w.text).join(' ').trim():''};let body=lines.slice(headerIndex+1),stop=body.findIndex(l=>isFooterOrMetadataLine(l.text));if(stop>=0)body=body.slice(0,stop);
-let codeStarts=body.map((l,i)=>({index:i,code:(cell(l,'documentCode')||cell(l,'item')).trim(),desc:cell(l,'description').trim(),raw:l.text})).filter(l=>!isFooterOrMetadataLine(l.raw)&&(/^\d+$/.test(l.code)||/^[|[\]\s]*\d{2,}\s*[-–—]\s*[A-Za-zÀ-ÿ]/.test(l.desc)));
+let codeStarts=body.map((l,i)=>({index:i,code:(cell(l,'documentCode')||cell(l,'item')).trim(),desc:cell(l,'description').trim(),raw:l.text})).filter(l=>!isFooterOrMetadataLine(l.raw)&&(/^\d+$/.test(l.code)||/^[|[\]\s]*\d{2,}\s*[-–—]\s*[A-Za-zÀ-ÿ]/.test(l.desc)||/(?:^|\s)\d{4,6}\s*[-–—]\s*[A-Za-zÀ-ÿ]/.test(l.raw)));
 let anchors=body.map((l,i)=>({line:l,index:i})).filter(a=>!isFooterOrMetadataLine(a.line.text)&&(/^\d+$/.test(cell(a.line,'item'))||(numericToken(cell(a.line,'qty'))!==null&&(numericToken(cell(a.line,'price'))!==null||numericToken(cell(a.line,'total'))!==null))||(unitToken(cell(a.line,'unit'))&&(numericToken(cell(a.line,'qty'))!==null||['price','total'].every(k=>numericToken(cell(a.line,k))!==null)))));if(!anchors.length&&!codeStarts.length)continue;
 let useStarts=codeStarts.length>0&&(codeStarts.length>=anchors.length||anchors.length===0);let partitions=useStarts?codeStarts.map(s=>s.index):anchors.map(a=>a.index);
 let pageAdded=0;
