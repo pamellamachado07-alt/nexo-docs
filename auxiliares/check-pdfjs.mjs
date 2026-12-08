@@ -1,0 +1,5 @@
+import fs from 'node:fs';
+import * as pdfjs from 'file:///C:/Users/Usuario/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/pdfjs-dist/legacy/build/pdf.mjs';
+let document=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync('C:/Users/Usuario/Downloads/AUTORIZAÇÃO DE COMPRA - N. 8728.pdf')),disableFontFace:true,useSystemFonts:true}).promise,pages=[];
+for(let n=1;n<=document.numPages;n++){let p=await document.getPage(n),v=p.getViewport({scale:1}),content=await p.getTextContent(),words=[];for(let t of content.items.filter(t=>t.str?.trim())){let transform=pdfjs.Util.transform(v.transform,t.transform),x=transform[4],h=Math.hypot(transform[2],transform[3])||t.height*v.scale,y=transform[5]-h,total=t.str.length,width=t.width*v.scale;for(let m of t.str.matchAll(/\S+/g))words.push({text:m[0],x:x+width*m.index/total,y,w:width*m[0].length/total,h})}pages.push({width:v.width,height:v.height,words})}
+await document.destroy();fs.writeFileSync('pdfjs-fixture.json',JSON.stringify(pages));console.log('PDF.js: geometria extraída.');

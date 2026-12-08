@@ -1,0 +1,20 @@
+NEXO DOCS — PROJETO PARA CONFERÊNCIA E USO
+
+1. ARQUIVO PRINCIPAL
+Abra dist/index.html em um navegador atualizado. Todo o código ativo e a base JD incorporada estão nesse HTML. Para melhor compatibilidade de recursos do navegador, sirva a pasta dist por HTTP/HTTPS, por exemplo: python -m http.server 8000 --directory dist. Depois abra http://localhost:8000.
+As bibliotecas e os modelos de OCR são carregados pela internet. O processamento dos documentos ocorre no navegador.
+
+2. BASE JD
+jd-catalog.json contém o catálogo auxiliar. O HTML já contém a base usada pelo site. Alterar apenas o JSON não altera automaticamente o HTML.
+
+3. REGRAS ATUAIS
+Tabela somente para visualização; botão de troca JD por unidade, sem repetição e MD por último. PO usa UN. Cópia da linha: descrição resumida até 180 caracteres, marca, lote, fabricação e validade, sem código JD. Descrição completa permanece na tela. Valores do documento são preservados; preço unitário ausente pode ser calculado por total dividido pela quantidade, com identificação. Lotes e datas gerados são sugestões e precisam ser conferidos. OCR pode deixar campos pendentes ou errar: conferir valores, quantidades e número de itens com o original.
+
+4. ARQUIVOS AUXILIARES
+A pasta auxiliares contém módulos, scripts históricos de edição e testes. O HTML em dist é a versão final consolidada. Não execute todos os instaladores em sequência: vários são migrações já aplicadas. Alguns testes dependem de documentos privados, fixtures e caminhos locais que não fazem parte deste pacote. check.cjs é uma verificação básica executável com Node.js a partir da raiz do pacote: node auxiliares/check.cjs.
+
+5. PUBLICAÇÃO
+Hospede dist em um serviço de hospedagem estática. O link atual é https://conversor-fiel-documentos.rafaelareisoliv.chatgpt.site/ . Receber este ZIP permite revisar, usar e hospedar uma cópia; não concede administração do site original.
+
+6. PRIVACIDADE DO PACOTE
+Não inclui Git, credenciais, configuração da conta de hospedagem, cache de OCR, documentos de clientes, recortes de imagens nem resultados de extração usados nos testes. Inclui código, catálogo JD e scripts auxiliares.

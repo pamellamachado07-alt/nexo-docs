@@ -1,0 +1,21 @@
+from pathlib import Path
+import re
+p=Path('dist/index.html');s=p.read_text(encoding='utf-8')
+s=s.replace('</body>','<script>'+Path('column-engine.js').read_text(encoding='utf-8')+'</script></body>')
+s=s.replace('<td><button title="Copiar descrição até validade do item ${i+1}"','<td><button data-edit="${i}" class="btn primary mb-2"><i class="fa-solid fa-pen"></i> Editar</button><button title="Copiar descrição até validade do item ${i+1}"')
+s=s.replace('Edite os campos e use ↻ para trocar o código.','Clique em Editar para abrir todos os campos, ou altere diretamente na tabela. Use ↻ para trocar o código.')
+s=s.replace('Use o mapeamento manual ou adicione os itens.','Consulte o texto extraído ou adicione os itens manualmente.')
+s=s.replace('td input,td select,td textarea{border:1px solid transparent','td input,td select,td textarea{border:1px solid #dbe2ed')
+s=s.replace('min-width:65px','min-width:90px').replace('min-width:220px;min-height:64px','min-width:280px;min-height:96px')
+s=s.replace('min-width:1450px','min-width:1900px')
+s=s.replace("v=Number(v);if(!Number.isFinite(v)||v<0)","v=v.trim()===''?null:Number(v);if(v!==null&&(!Number.isFinite(v)||v<0))")
+s=s.replace('Linhas não reconhecidas','Campos não reconhecidos')
+s=s.replace('Nenhuma extração automática garante fidelidade em todos os documentos.','Os campos não identificados ficam vazios, para evitar atribuições incorretas.')
+s=s.replace('Campo não identificado','Campo não identificado')
+# Product cells remain empty when extraction cannot identify a value.
+s=s.replace("row.generated.includes(key)?'generated':''","row.generated.includes(key)?'generated':row[key]===null||row[key]===''?'missing':''")
+s=s.replace('</style>','.missing{background:#fff1f2;border-color:#fecdd3!important}dialog::backdrop{background:rgba(20,25,48,.5)}td input:focus,td textarea:focus,td select:focus{outline:2px solid #818cf8;outline-offset:1px}</style>')
+s=s.replace('<th>Ações</th>','<th>Ações / editar</th>')
+p.write_text(s,encoding='utf-8')
+ignore=Path('.gitignore');ignore.write_text((ignore.read_text() if ignore.exists() else '')+'\ngeometry-fixture.json\npdfjs-fixture.json\n',encoding='utf-8')
+print('Leitura por coordenadas e edição explícita instaladas.')
