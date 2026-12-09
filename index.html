@@ -374,10 +374,10 @@ let codeStarts=body.map((l,i)=>({index:i,code:(cell(l,'documentCode')||cell(l,'i
 let anchors=body.map((l,i)=>({line:l,index:i})).filter(a=>{if(isFooterOrMetadataLine(a.line.text))return false;const u=unitToken(cell(a.line,'unit')),q=numericToken(cell(a.line,'qty')),p=numericToken(cell(a.line,'price')),t=numericToken(cell(a.line,'total'));return /^\d+$/.test(cell(a.line,'item'))||(q!==null&&(p!==null||t!==null))||(u&&units.includes(u)&&(q!==null||p!==null||t!==null))});if(!anchors.length&&!codeStarts.length)continue;
 let useStarts=codeStarts.length>0&&(codeStarts.length>=anchors.length||anchors.length===0);let partitions=useStarts?codeStarts.map(s=>s.index):anchors.map(a=>a.index);
 let ranges=[];
-if(useStarts||partitions[0]===0){
+if(partitions[0]===0){
   ranges=partitions.map((start,i)=>[start,i+1<partitions.length?partitions[i+1]:body.length]);
 }else{
-  // Vertically-centered rows (no item/code column): include lines above first anchor and split between anchors by vertical midpoint
+  // Vertically-centered rows (code or anchor in the middle): include lines above first anchor and split between anchors by vertical midpoint
   const splits=[0];
   for(let i=0;i+1<partitions.length;i++){
     const a=partitions[i],b=partitions[i+1];
