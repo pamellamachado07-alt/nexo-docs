@@ -367,26 +367,24 @@ function headerColumns(line){
 
 function makeRanges(cols,width){let edges=[0];for(let i=1;i<cols.length;i++){let left=cols[i-1],right=cols[i],edge=(left.center+right.center)/2;if(right.key==='description'&&i>1)edge=left.center+(left.center-cols[i-2].center)/2;else if(right.key==='description'&&(left.key==='item'||left.key==='documentCode')){edge=Math.min(edge,Math.max(left.x+left.w,left.center+30))}if(left.key==='description'&&i+1<cols.length){if(right.key==='unit'&&i+1<cols.length){let span=cols[i+1].center-right.center;edge=Math.min(right.x,right.center-span*0.75)}else{edge=right.center-(cols[i+1].center-right.center)/2}}edges.push(edge)}edges.push(width);return cols.map((c,i)=>({...c,left:edges[i],right:edges[i+1]}))}
 function unitToken(s){let clean=String(s||'').trim().replace(/^\d+\s+(?=[A-Za-z])/,'').replace(/^[-–—|]+\s*/,'');let match=clean.match(/^([A-Za-z][A-Za-z./]{0,9})(?:\s+[-–—|]+)?$/);return match?match[1].toUpperCase():''}
-function numericToken(s){let t=String(s).trim().replace(/^[—–|]+\s*|\s*[—–|]+$/g,'').replace(/^R(?:\$|S\$?)\s*/i,'').replace(/\s/g,'');return /^\d+(?:[.,]\d+)*$/.test(t)?number(t):null}
+function numericToken(s){let t=String(s).trim().replace(/^[—–|[\]\s]+|[—–|[\]\s]+$/g,'').replace(/^(?:[RB][\$S5§]?\$?\s*)+/i,'').replace(/\s/g,'');return /^\d+(?:[.,]\d+)*$/.test(t)?number(t):null}
 function detectTableHeader(lines){let best=null;for(let i=0;i<lines.length;i++){let words=[];for(let j=i;j<Math.min(i+3,lines.length);j++){if(j>i&&(lines[j].y-lines[j-1].y>Math.max(lines[j].h,lines[j-1].h)*2||/R\$\s*\d|\b\d+,\d{2}\b/.test(lines[j].text)))break;words.push(...lines[j].words);let columns=headerColumns({words:[...words].sort((a,b)=>a.x-b.x)}),keys=columns.map(c=>c.key);let hasDesc=keys.includes('description'),hasQty=keys.includes('qty'),hasUnit=keys.includes('unit'),hasVal=keys.includes('price')||keys.includes('total');if(hasDesc&&((hasQty&&(hasVal||hasUnit))||(hasUnit&&hasVal))){if(!best||columns.length>best.columns.length||(columns.length===best.columns.length&&hasVal&&!best.hasVal))best={index:j,columns,hasVal};if(j===i&&hasQty&&hasUnit&&hasVal)break}}if(best)return {index:best.index,columns:best.columns}}return null}
 function geometryRows(pages){let result=[],reports=[],previousColumns=null,previousWidth=null,currentOrder={index:1,number:'',client:'',total:null},hasStarted=false;for(let [pageIndex,page] of pages.entries()){let lines=positionedLines(page.words),pageText=lines.map(l=>l.text).join('\n'),pageInfo=extractDocumentInfo(pageText),detectedHeader=detectTableHeader(lines),headerIndex=detectedHeader?.index??-1;if(headerIndex<0&&!previousColumns){reports.push(`Página ${pageIndex+1}: cabeçalho de itens não reconhecido.`);continue}if(hasStarted&&((pageInfo.number&&currentOrder.number&&pageInfo.number!==currentOrder.number)||(headerIndex>=0&&pageInfo.number&&!currentOrder.number)||(headerIndex>=0&&pageInfo.client&&currentOrder.client&&pageInfo.client!==currentOrder.client))){currentOrder={index:currentOrder.index+1,number:pageInfo.number||'',client:pageInfo.client||'',total:pageInfo.total??null}}else{if(!currentOrder.number&&pageInfo.number)currentOrder.number=pageInfo.number;if(!currentOrder.client&&pageInfo.client)currentOrder.client=pageInfo.client;if(pageInfo.total!=null)currentOrder.total=pageInfo.total}let header=headerIndex>=0?detectedHeader.columns:previousColumns.map(c=>({...c,x:c.x*page.width/previousWidth,w:c.w*page.width/previousWidth,center:c.center*page.width/previousWidth}));if(headerIndex>=0){previousColumns=header;previousWidth=page.width}let cols=makeRanges(header,page.width),cell=(line,key)=>{let c=cols.find(c=>c.key===key);return c?line.words.filter(w=>{let x=w.x+w.w/2;return x>=c.left&&x<c.right}).map(w=>w.text).join(' ').trim():''};let body=lines.slice(headerIndex+1),stop=body.findIndex(l=>isFooterOrMetadataLine(l.text));if(stop>=0)body=body.slice(0,stop);
 let codeStarts=body.map((l,i)=>({index:i,code:(cell(l,'documentCode')||cell(l,'item')).trim(),desc:cell(l,'description').trim(),raw:l.text})).filter(l=>!isFooterOrMetadataLine(l.raw)&&(/^\d+$/.test(l.code)||/^[|[\]\s]*\d{2,}\s*[-–—]\s*[A-Za-zÀ-ÿ]/.test(l.desc)||/(?:^|\s)\d{4,6}\s*[-–—]\s*[A-Za-zÀ-ÿ]/.test(l.raw)));
-let anchors=body.map((l,i)=>({line:l,index:i})).filter(a=>!isFooterOrMetadataLine(a.line.text)&&(/^\d+$/.test(cell(a.line,'item'))||(numericToken(cell(a.line,'qty'))!==null&&(numericToken(cell(a.line,'price'))!==null||numericToken(cell(a.line,'total'))!==null))||(unitToken(cell(a.line,'unit'))&&(numericToken(cell(a.line,'qty'))!==null||['price','total'].every(k=>numericToken(cell(a.line,k))!==null)))));if(!anchors.length&&!codeStarts.length)continue;
+let anchors=body.map((l,i)=>({line:l,index:i})).filter(a=>{if(isFooterOrMetadataLine(a.line.text))return false;const u=unitToken(cell(a.line,'unit')),q=numericToken(cell(a.line,'qty')),p=numericToken(cell(a.line,'price')),t=numericToken(cell(a.line,'total'));return /^\d+$/.test(cell(a.line,'item'))||(q!==null&&(p!==null||t!==null))||(u&&units.includes(u)&&(q!==null||p!==null||t!==null))});if(!anchors.length&&!codeStarts.length)continue;
 let useStarts=codeStarts.length>0&&(codeStarts.length>=anchors.length||anchors.length===0);let partitions=useStarts?codeStarts.map(s=>s.index):anchors.map(a=>a.index);
 let ranges=[];
 if(useStarts||partitions[0]===0){
   ranges=partitions.map((start,i)=>[start,i+1<partitions.length?partitions[i+1]:body.length]);
 }else{
-  // Vertically-centered rows (no item/code column): include lines above first anchor and split between anchors by largest Y-gap
+  // Vertically-centered rows (no item/code column): include lines above first anchor and split between anchors by vertical midpoint
   const splits=[0];
   for(let i=0;i+1<partitions.length;i++){
     const a=partitions[i],b=partitions[i+1];
     if(b-a<=1){splits.push(b);continue}
-    let bestSplit=Math.floor((a+b)/2)+1,bestGap=-1;
-    for(let k=a;k<b;k++){
-      const gap=body[k+1].y-body[k].y;
-      if(gap>bestGap+0.5){bestGap=gap;bestSplit=k+1}
-    }
+    const midY=(body[a].y+body[b].y)/2;
+    let bestSplit=a+1;
+    while(bestSplit<b&&body[bestSplit].y<=midY+0.5)bestSplit++;
     splits.push(bestSplit);
   }
   splits.push(body.length);
